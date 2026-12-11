@@ -1,14 +1,4 @@
-"""
-Экспорт отчётов в PDF. Многостраничная версия через QPainter.
 
-Оформление отчёта:
-  • шапка с логотипом клиники, номером и датой отчёта;
-  • блок реквизитов (период, кто сформировал, когда);
-  • методика расчёта и сводные показатели;
-  • таблица с порядковыми номерами, долей в процентах и строкой «Итого»;
-  • блок подписи ответственного лица;
-  • на каждой странице — колонтитул с номером страницы.
-"""
 from datetime import datetime
 from html import escape
 
@@ -67,7 +57,7 @@ _BASE_CSS = f"""
 """
 
 
-# ================= ФОРМАТИРОВАНИЕ =================
+
 def _fmt_date(d):
     if d is None:
         return ""
@@ -92,7 +82,7 @@ def _pct(part, whole):
     return f"{part * 100.0 / whole:.1f} %".replace(".", ",")
 
 
-# ================= ЭКСПОРТ =================
+
 def _logo_image(size=128):
     """Логотип клиники (logo.svg) в виде картинки для отчёта."""
     renderer = QSvgRenderer("logo.svg")
@@ -192,7 +182,7 @@ def export_report_to_pdf(html_body, default_name, parent=None):
         return False
 
 
-# ================= СБОРКА ДОКУМЕНТА =================
+
 def _doc_number(suffix=None):
     number = datetime.now().strftime("%Y%m%d-%H%M")
     return f"{number}-{suffix}" if suffix else number
@@ -269,12 +259,7 @@ _BREAK_HTML = ('<p style="margin:0; font-size:1px; color:#ffffff; '
 
 
 def _with_signature(body_html, admin_name, keep_rows=3):
-    """Тело отчёта + подпись. Последняя таблица делится на две: основную и
-    «хвост» (keep_rows строк данных, «Итого», пояснение и подпись). Между
-    ними и после подписи ставятся невидимые метки: при экспорте в PDF
-    по ним проверяется, умещается ли хвост на одной странице, и если нет —
-    он целиком переносится на новую страницу (с повтором шапки таблицы),
-    чтобы подпись не оставалась одна. Короткие таблицы не меняются."""
+
     sign = _signature_html(admin_name)
     start = body_html.rfind('<table class="data"')
     if start < 0:
@@ -370,7 +355,7 @@ def build_combined_html(reports, period_text, admin_name):
     """
 
 
-# ================= ЧАСТИ ОТЧЁТОВ =================
+
 def _note(text):
     return f"<p class='note'>{escape(text)}</p>"
 

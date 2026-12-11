@@ -1,11 +1,8 @@
 """Хранение паролей: PBKDF2-HMAC-SHA256 со случайной солью.
-
 В колонке password_hash лежит строка вида
     pbkdf2_sha256$<итераций>$<соль, hex>$<хеш, hex>
-Соль у каждого пароля своя, поэтому одинаковые пароли дают разные записи.
-Старые записи (просто SHA-256, 64 символа) по-прежнему принимаются при
-входе и автоматически заменяются на новый формат (см. needs_rehash).
 """
+
 import hashlib
 import hmac
 import secrets
@@ -27,7 +24,7 @@ def hash_password(password):
 
 
 def verify_password(password, stored):
-    """True, если пароль подходит к записи из БД (новой или старой)."""
+
     if not stored:
         return False
     if stored.startswith(ALGORITHM + "$"):
@@ -45,5 +42,5 @@ def verify_password(password, stored):
 
 
 def needs_rehash(stored):
-    """Запись в старом формате — при успешном входе её стоит обновить."""
+
     return not (stored or "").startswith(ALGORITHM + "$")

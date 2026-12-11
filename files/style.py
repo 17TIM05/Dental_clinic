@@ -1,9 +1,4 @@
-"""
-Светлая тема с зелёным акцентом. Профессиональный медицинский стиль.
 
-Палитра и названия констант сохранены — их используют окна приложения
-(в том числе для определения статуса ячейки расписания по цвету фона).
-"""
 import os
 import tempfile
 
@@ -12,7 +7,7 @@ from PyQt5.QtCore import Qt, QRectF
 from PyQt5.QtGui import QBrush, QColor, QPen, QPainter, QFont
 
 
-# ================= ПАЛИТРА =================
+
 BG_APP = "#f3f6f5"
 BG_CARD = "#ffffff"
 BG_HOVER = "#f0f5f2"
@@ -54,10 +49,7 @@ INFO_SOFT = "#e6f0fa"
 STAR_COLOR = "#f0a500"
 
 
-# ================= ИКОНКИ ДЛЯ STYLESHEET =================
-# Qt-stylesheet умеет подставлять картинки только из файлов, поэтому
-# маленькие SVG-иконки (стрелки, галочка) один раз записываются
-# во временную папку при импорте модуля.
+
 _ICON_DIR = os.path.join(tempfile.gettempdir(), "dental_ais_ui_icons")
 
 _ICON_SOURCES = {

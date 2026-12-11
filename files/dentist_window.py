@@ -65,7 +65,7 @@ class FullTextDialog(QDialog):
         layout.addWidget(buttons)
 
 
-# ================= ДИАЛОГ ОТМЕТКИ ПРИЁМА =================
+
 class CompleteAppointmentDialog(QDialog):
     def __init__(self, patient_name, service_name, existing_recommendation=""):
         super().__init__()
@@ -127,7 +127,7 @@ class CompleteAppointmentDialog(QDialog):
         }
 
 
-# ================= ДИАЛОГ УВЕДОМЛЕНИЙ =================
+
 class DentistNotificationsDialog(QDialog):
     def __init__(self, pending_count, new_reviews):
         super().__init__()
@@ -253,7 +253,7 @@ class DentistNotificationsDialog(QDialog):
         return handler
 
 
-# ================= ОКНО ВРАЧА =================
+
 class DentistWindow(QWidget):
     def __init__(self, dentist, on_logout=None):
         super().__init__()
@@ -296,7 +296,6 @@ class DentistWindow(QWidget):
 
         self._reload_all()
 
-    # ================= МОЙ ПРОФИЛЬ =================
     def _build_profile_page(self):
         page, layout = make_page_container()
         title = QLabel("Мой профиль")
@@ -417,7 +416,6 @@ class DentistWindow(QWidget):
             )
             self._reload_all()
 
-    # ================= ОТЗЫВЫ =================
     def _build_reviews_page(self):
         page, layout = make_page_container()
         avg, cnt = get_dentist_rating(self.dentist["id"])
@@ -493,7 +491,6 @@ class DentistWindow(QWidget):
             parent=self,
         ).exec_()
 
-    # ================= ЗАПИСИ НА СЕГОДНЯ =================
     def _build_today_page(self):
         page, layout = make_page_container()
         layout.addWidget(self._title(
@@ -577,7 +574,7 @@ class DentistWindow(QWidget):
         else:
             self.today_notice.hide()
 
-    # ================= ПРЕДСТОЯЩИЕ =================
+
     def _build_upcoming_page(self):
         page, layout = make_page_container()
         layout.addWidget(self._title(
@@ -616,7 +613,7 @@ class DentistWindow(QWidget):
             self.upcoming_table.setItem(row, 3, QTableWidgetItem(r["service"]))
             self.upcoming_table.setItem(row, 4, QTableWidgetItem(r["phone"] or ""))
 
-    # ================= ТРЕБУЕТ ПРОВЕРКИ =================
+
     def _build_pending_page(self):
         page, layout = make_page_container()
         layout.addWidget(self._title(
@@ -659,7 +656,7 @@ class DentistWindow(QWidget):
             self.pending_table.setItem(row, 3, QTableWidgetItem(r["service"]))
             self.pending_table.setItem(row, 4, QTableWidgetItem(str(r["id"])))
 
-    # ================= ИСТОРИЯ =================
+
     def _build_history_page(self):
         page, layout = make_page_container()
         layout.addWidget(self._title(
@@ -792,7 +789,7 @@ class DentistWindow(QWidget):
         show_toast(self, "Рекомендация сохранена.")
         self._reload_all()
 
-    # ================= РАСПИСАНИЕ =================
+
     def _build_schedule_page(self):
         page, layout = make_page_container()
         layout.addWidget(self._title(
@@ -1005,9 +1002,7 @@ class DentistWindow(QWidget):
 
     def _describe_cell(self, d, m, today_date, now, slot1, slot2,
                         show_text=True):
-        """Возвращает (text, bg_color, appointment_id).
-        show_text=False — text пустой, но цвет фона всё равно
-        выставляется (ячейка будет окрашена)."""
+
         if slot1 is None and slot2 is None:
             return "", BG_CARD, None
         # Строка = 30 минут = два 15-минутных слота. Если занят хотя бы
@@ -1116,7 +1111,7 @@ class DentistWindow(QWidget):
                             "записи и оставлена в расписании.")
         self._reload_schedule()
 
-    # ================= ЗАГРУЗКА =================
+
     def _reload_all(self):
         self._load_today()
         self._load_upcoming()
@@ -1139,7 +1134,7 @@ class DentistWindow(QWidget):
         total = int(pending) + int(reviews)
         self.shell.set_badge(total)
 
-    # ================= ДЕЙСТВИЯ =================
+
     def _open_complete_dialog(self):
         row = self.today_table.currentRow()
         if row < 0:
@@ -1193,7 +1188,7 @@ class DentistWindow(QWidget):
         show_toast(self, "Приём отмечен.")
         self._reload_all()
 
-    # ================= ВСПОМОГАТЕЛЬНОЕ =================
+
     def _title(self, title, subtitle):
         box = QWidget()
         v = QVBoxLayout(box)

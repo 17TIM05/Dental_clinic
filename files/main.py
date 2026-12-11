@@ -22,8 +22,7 @@ from ui_shell import make_field, show_warning, show_error, BrandBackground
 
 
 def _find_user(sql, login, password, table):
-    """Ищет учётную запись по логину и проверяет пароль (хеш с солью
-    сравнивается в программе). Старый хеш без соли заменяется новым."""
+
     rows = run_query(sql, (login,))
     if not rows or not verify_password(password, rows[0]["password_hash"]):
         return None

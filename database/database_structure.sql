@@ -1,19 +1,10 @@
+-- Только для новой пустой БД.
+BEGIN;
 -- =========================================================
 -- Схема БД АИС «Учёт записи пациентов на приём
 -- в стоматологическую клинику» (3НФ)
 -- =========================================================
 
-DROP TABLE IF EXISTS reviews CASCADE;
-DROP TABLE IF EXISTS appointment_slots CASCADE;
-DROP TABLE IF EXISTS appointments CASCADE;
-DROP TABLE IF EXISTS timeslots CASCADE;
-DROP TABLE IF EXISTS services CASCADE;
-DROP TABLE IF EXISTS admins CASCADE;
-DROP TABLE IF EXISTS patients CASCADE;
-DROP TABLE IF EXISTS dentists CASCADE;
-DROP TABLE IF EXISTS specializations CASCADE;
-DROP TABLE IF EXISTS dentist_categories CASCADE;
-DROP TABLE IF EXISTS appointment_statuses CASCADE;
 
 -- ================= СПРАВОЧНИКИ (для 3НФ) =================
 
@@ -269,52 +260,18 @@ CREATE TRIGGER trg_review_only_after_done
     FOR EACH ROW
     EXECUTE FUNCTION check_review_appointment_done();
 
--- =========================================================
--- МИГРАЦИЯ / ИСПРАВЛЕНИЯ (копия migration_fix.sql)
--- При создании базы с нуля этот блок ничего не меняет: исправления
--- уже учтены в таблицах выше. Для УЖЕ РАБОТАЮЩЕЙ базы выполняйте
--- ТОЛЬКО этот блок (выделить в Query Tool и нажать F5) — запуск
--- всего файла удалит таблицы вместе с данными.
--- =========================================================
-
--- 1. Разрешить повторную запись на слот после отмены.
---    Раньше UNIQUE(slot_id) не давал записаться на время, которое
---    освободилось после отмены: вставка падала с ошибкой уникальности.
-ALTER TABLE appointments DROP CONSTRAINT IF EXISTS appointments_slot_id_key;
-CREATE INDEX IF NOT EXISTS idx_appointments_slot ON appointments(slot_id);
-
--- 2. Удалить «ночные» свободные слоты вне рабочих часов 08:00–20:00
---    (занятые и связанные с историей записей слоты не затрагиваются).
-DELETE FROM timeslots t
-WHERE t.status = 'свободен'
-  AND (t.start_time < '08:00' OR t.end_time > '20:00' OR t.end_time = '00:00')
-  AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = t.id)
-  AND NOT EXISTS (SELECT 1 FROM appointment_slots s WHERE s.slot_id = t.id);
-
--- 3. Мягкое удаление услуг: услуга, по которой есть записи, скрывается
---    (is_deleted=TRUE), а не удаляется — история и отчёты сохраняются.
-ALTER TABLE services ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
-CREATE INDEX IF NOT EXISTS idx_services_deleted ON services(is_deleted);
-
--- 4. Скрытие использованных специализаций вместо физического удаления
---    (для УЖЕ РАБОТАЮЩЕЙ базы; существующие строки получают TRUE).
-ALTER TABLE specializations ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
-
--- 6. Пароли с солью (PBKDF2): колонка password_hash должна вмещать
---    строку вида pbkdf2_sha256$200000$<соль>$<хеш> (около 120 символов).
---    Существующие пароли продолжают работать и при первом входе
---    пользователя автоматически заменяются на хеш с солью.
-ALTER TABLE patients ALTER COLUMN password_hash TYPE VARCHAR(255);
-ALTER TABLE dentists ALTER COLUMN password_hash TYPE VARCHAR(255);
-ALTER TABLE admins   ALTER COLUMN password_hash TYPE VARCHAR(255);
-
--- 5. Проверка: одинаковые логины у разных ролей (результат должен быть пустым).
---    Если строки есть — переименуйте одну из учёток через «Сброс/удаление».
-SELECT LOWER(login) AS login, STRING_AGG(role, ', ') AS roles, COUNT(*) AS cnt
-FROM (
-    SELECT login, 'пациент' AS role FROM patients
-    UNION ALL SELECT login, 'врач' FROM dentists
-    UNION ALL SELECT login, 'администратор' FROM admins
-) u
-GROUP BY LOWER(login)
-HAVING COUNT(*) > 1;
+CREATE OR REPLACE PROCEDURE cancel_clinic_appointment(
+    IN p_appointment_id integer, IN p_admin_id integer, INOUT p_cancelled boolean)
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE appointments SET status_id = (SELECT id FROM appointment_statuses WHERE name = 'Отменена'),
+        cancelled_by_admin_id = p_admin_id
+    WHERE id = p_appointment_id AND status_id = (SELECT id FROM appointment_statuses WHERE name = 'Ожидает');
+    p_cancelled := FOUND;
+    IF NOT p_cancelled THEN RETURN; END IF;
+    UPDATE timeslots SET status = 'свободен'
+    WHERE id IN (SELECT slot_id FROM appointment_slots WHERE appointment_id = p_appointment_id);
+    DELETE FROM appointment_slots WHERE appointment_id = p_appointment_id;
+END;
+$$;
+COMMIT;

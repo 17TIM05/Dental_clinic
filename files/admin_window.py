@@ -717,8 +717,7 @@ class ChangeLoginDialog(QDialog):
         self.user_id = user_id
         self.table = self.TABLES[role]
         rows = run_query(
-            f"SELECT full_name, login FROM {self.table} "
-            "WHERE id = %s AND is_deleted = FALSE",
+            {'patients': 'SELECT full_name, login FROM patients WHERE id = %s AND is_deleted = FALSE', 'dentists': 'SELECT full_name, login FROM dentists WHERE id = %s AND is_deleted = FALSE'}[self.table],
             (user_id,),
         )
         if not rows:
@@ -835,8 +834,7 @@ class ChangeLoginDialog(QDialog):
         new_login = self.login_edit.text()
         try:
             rows = run_query(
-                f"UPDATE {self.table} SET login = %s "
-                "WHERE id = %s AND is_deleted = FALSE RETURNING id",
+                {'patients': 'UPDATE patients SET login = %s WHERE id = %s AND is_deleted = FALSE RETURNING id', 'dentists': 'UPDATE dentists SET login = %s WHERE id = %s AND is_deleted = FALSE RETURNING id'}[self.table],
                 (new_login, self.user_id), commit=True,
             )
         except Exception as e:

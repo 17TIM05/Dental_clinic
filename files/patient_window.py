@@ -1773,10 +1773,7 @@ class PatientWindow(QWidget):
         self._update_greeting()
         # «created» — по порядку оформления записей (последние действия
         # сверху); «visit» — по дате и времени самого приёма
-        if self.history_sort.currentData() == "visit":
-            order_sql = "t.slot_date DESC, t.start_time DESC, a.id DESC"
-        else:
-            order_sql = "a.created_at DESC, a.id DESC"
+        by_visit = self.history_sort.currentData() == "visit"
 
         rows = run_query(
             """SELECT a.id, d.full_name AS dentist, d.id AS dentist_id,
@@ -1799,8 +1796,10 @@ class PatientWindow(QWidget):
                LEFT JOIN admins adm ON adm.id = a.cancelled_by_admin_id
                LEFT JOIN reviews r ON r.appointment_id = a.id
                WHERE a.patient_id = %s
-               ORDER BY {order_sql}""".format(order_sql=order_sql),
-            (self.patient["id"],),
+               ORDER BY CASE WHEN %s THEN t.slot_date END DESC,
+                        CASE WHEN %s THEN t.start_time END DESC,
+                        CASE WHEN NOT %s THEN a.created_at END DESC, a.id DESC""",
+            (self.patient["id"], by_visit, by_visit, by_visit),
         )
         self.history_table.setRowCount(len(rows))
         for row, r in enumerate(rows):

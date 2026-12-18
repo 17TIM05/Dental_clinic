@@ -1,4 +1,6 @@
 from datetime import date
+import logging
+import psycopg2
 
 from PyQt5.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QDateEdit, QPushButton,
@@ -93,8 +95,9 @@ class LiveField:
             return
         try:
             err = self.remote(text)
-        except Exception:
-            err = None               # нет связи с БД — решит проверка при отправке
+        except psycopg2.Error:
+            logging.getLogger(__name__).warning("Remote validation failed")
+            err = "Не удалось проверить данные. Повторите попытку."
         self._remote_text = text
         self._remote_error = err
         self.refresh()
@@ -111,8 +114,9 @@ class LiveField:
         if self.remote and not self._is_current(text):
             try:
                 err = self.remote(text)
-            except Exception:
-                err = None
+            except psycopg2.Error:
+                logging.getLogger(__name__).warning("Remote validation failed")
+                err = "Не удалось проверить данные. Повторите попытку."
             self._remote_text = text
             self._remote_error = err
             return err
@@ -973,8 +977,7 @@ class ChangePasswordDialog(QDialog):
         # имя таблицы берётся только из этого списка (не из ввода)
         self._table = {"patients": "patients", "dentists": "dentists"}[table]
         rows = run_query(
-            f"SELECT login FROM {self._table} "
-            f"WHERE id = %s AND is_deleted = FALSE",
+            {'patients': 'SELECT login FROM patients WHERE id = %s AND is_deleted = FALSE', 'dentists': 'SELECT login FROM dentists WHERE id = %s AND is_deleted = FALSE'}[self._table],
             (patient_id,),
         )
         if not rows:
@@ -1079,8 +1082,7 @@ class ChangePasswordDialog(QDialog):
 
     def _stored_hash(self):
         rows = run_query(
-            f"""SELECT password_hash FROM {self._table}
-               WHERE id = %s AND is_deleted = FALSE""",
+            {'patients': 'SELECT password_hash FROM patients\n               WHERE id = %s AND is_deleted = FALSE', 'dentists': 'SELECT password_hash FROM dentists\n               WHERE id = %s AND is_deleted = FALSE'}[self._table],
             (self.patient_id,),
         )
         return rows[0]["password_hash"] if rows else None
@@ -1129,9 +1131,7 @@ class ChangePasswordDialog(QDialog):
             return
         try:
             rows = run_query(
-                f"""UPDATE {self._table} SET password_hash = %s
-                   WHERE id = %s AND password_hash = %s AND is_deleted = FALSE
-                   RETURNING id""",
+                {'patients': 'UPDATE patients SET password_hash = %s\n                   WHERE id = %s AND password_hash = %s AND is_deleted = FALSE\n                   RETURNING id', 'dentists': 'UPDATE dentists SET password_hash = %s\n                   WHERE id = %s AND password_hash = %s AND is_deleted = FALSE\n                   RETURNING id'}[self._table],
                 (hash_password(self.new.text()), self.patient_id, stored),
                 commit=True,
             )

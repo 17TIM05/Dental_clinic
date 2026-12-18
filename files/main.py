@@ -1,6 +1,10 @@
 import os
 import sys
 import traceback
+from pathlib import Path
+import logging
+logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+os.chdir(Path(__file__).resolve().parent)
 
 import psycopg2
 from PyQt5.QtWidgets import (
@@ -29,7 +33,7 @@ def _find_user(sql, login, password, table):
     user = rows[0]
     if needs_rehash(user["password_hash"]):
         run_query(
-            f"UPDATE {table} SET password_hash = %s WHERE id = %s",
+            {'patients': 'UPDATE patients SET password_hash = %s WHERE id = %s', 'dentists': 'UPDATE dentists SET password_hash = %s WHERE id = %s', 'admins': 'UPDATE admins SET password_hash = %s WHERE id = %s'}[table],
             (hash_password(password), user["id"]), fetch=False, commit=True,
         )
     return user
@@ -39,8 +43,9 @@ LOGIN_W, LOGIN_H = 440, 624
 
 
 class LoginWindow(QWidget):
-    def __init__(self):
+    def __init__(self, display_mode="normal"):
         super().__init__()
+        self.display_mode = display_mode
         self.setWindowTitle(
             "АИС «Учёт записи пациентов на приём в стоматологическую клинику»"
         )
@@ -188,7 +193,12 @@ class LoginWindow(QWidget):
         else:
             win = AdminWindow(user, on_logout=self._return_to_login)
         self.opened_windows.append(win)
-        win.show()
+        if self.display_mode == "fullscreen":
+            win.showFullScreen()
+        elif self.display_mode == "maximized":
+            win.showMaximized()
+        else:
+            win.show()
 
         self.hide()
 

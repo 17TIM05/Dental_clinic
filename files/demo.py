@@ -22,18 +22,6 @@ class Backdrop(QWidget):
         self.setCursor(Qt.ArrowCursor)
 
 
-_orig_enter = m.LoginWindow._enter_system
-
-
-def _enter_system(self, role, user):
-    _orig_enter(self, role, user)
-    for w in self.opened_windows:
-        w.showFullScreen() if MAIN_FULLSCREEN else w.showMaximized()
-
-
-m.LoginWindow._enter_system = _enter_system
-
-
 if __name__ == "__main__":
     if sys.platform == "win32":
         import ctypes
@@ -46,7 +34,7 @@ if __name__ == "__main__":
     backdrop = Backdrop()
     backdrop.showFullScreen()
 
-    login = m.LoginWindow()
+    login = m.LoginWindow(display_mode="fullscreen" if MAIN_FULLSCREEN else "maximized")
     login.show()
     login.raise_()
     login.activateWindow()

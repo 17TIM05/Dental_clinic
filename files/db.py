@@ -1,15 +1,25 @@
 
 from datetime import datetime, timedelta
+import os
+import logging
+from pathlib import Path
+from dotenv import load_dotenv
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_values
 
-DB_CONFIG = {
-    "host": "localhost",
-    "port": 5432,
-    "dbname": "dental_clinic",
-    "user": "postgres",
-    "password": "DentalClinic2026",
-}
+load_dotenv(Path(__file__).resolve().parent.parent / '.env', override=False)
+logger = logging.getLogger(__name__)
+
+
+def connection_config():
+    password = os.getenv('DB_PASSWORD')
+    if not password:
+        raise psycopg2.OperationalError('Укажите DB_PASSWORD в локальном файле .env')
+    return dict(host=os.getenv('DB_HOST', 'localhost'),
+                port=os.getenv('DB_PORT', '5432'),
+                dbname=os.getenv('DB_NAME', 'dental_clinic'),
+                user=os.getenv('DB_USER', 'postgres'), password=password,
+                connect_timeout=5)
 
 SLOT_STEP_MINUTES = 15
 
@@ -20,7 +30,7 @@ WORK_DAY_END = "20:00"
 
 
 def get_connection():
-    return psycopg2.connect(**DB_CONFIG, cursor_factory=RealDictCursor)
+    return psycopg2.connect(**connection_config(), cursor_factory=RealDictCursor)
 
 
 def run_query(query, params=None, fetch=True, commit=False):
@@ -32,6 +42,14 @@ def run_query(query, params=None, fetch=True, commit=False):
             if commit:
                 conn.commit()
             return result
+    except psycopg2.Error as exc:
+        conn.rollback()
+        logger.warning('Database operation failed: SQLSTATE=%s', exc.pgcode)
+        raise
+    except Exception:
+        conn.rollback()
+        logger.error('Unexpected query processing failure')
+        raise
     finally:
         conn.close()
 
@@ -227,9 +245,14 @@ def book_appointment(patient_id, dentist_id, service_id, slot_ids):
     """Оформляет запись на цепочку слотов. Возвращает id записи
     или выбрасывает BookingError с текстом для пользователя."""
     slot_ids = list(slot_ids)
+    if not slot_ids or len(set(slot_ids)) != len(slot_ids):
+        raise BookingError("Выберите корректное время приёма.")
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            cur.execute("SELECT id FROM patients WHERE id=%s AND NOT is_deleted AND NOT is_blocked FOR UPDATE", (patient_id,))
+            if not cur.fetchone():
+                raise BookingError("Учётная запись пациента недоступна.")
             cur.execute(
                 "SELECT price FROM services WHERE id=%s AND is_deleted=FALSE",
                 (service_id,),
@@ -324,38 +347,9 @@ def cancel_appointment(appointment_id, admin_id=None):
     """Отменяет запись со статусом «Ожидает» и освобождает её слоты.
     admin_id — кто отменил (None = пациент сам).
     Возвращает False, если запись уже не в статусе «Ожидает»."""
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            waiting_id = _status_id(cur, "Ожидает")
-            cancelled_id = _status_id(cur, "Отменена")
-            cur.execute(
-                """UPDATE appointments
-                   SET status_id = %s, cancelled_by_admin_id = %s
-                   WHERE id = %s AND status_id = %s
-                   RETURNING id""",
-                (cancelled_id, admin_id, appointment_id, waiting_id),
-            )
-            if not cur.fetchone():
-                conn.rollback()
-                return False
-            cur.execute(
-                """UPDATE timeslots SET status = 'свободен'
-                   WHERE id IN (SELECT slot_id FROM appointment_slots
-                                WHERE appointment_id = %s)""",
-                (appointment_id,),
-            )
-            cur.execute(
-                "DELETE FROM appointment_slots WHERE appointment_id = %s",
-                (appointment_id,),
-            )
-        conn.commit()
-        return True
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+    rows = run_query("CALL cancel_clinic_appointment(%s, %s, %s)",
+                     (appointment_id, admin_id, False), commit=True)
+    return bool(rows[0]['p_cancelled'])
 
 
 def find_deletable_free_slots(dentist_id, slot_date, start_times):
